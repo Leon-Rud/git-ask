@@ -1,0 +1,27 @@
+# Claude Code (not part of the project)
+CLAUDE.md
+.claude/
+
+# Python
+venv/
+__pycache__/
+*.pyc
+*.pyo
+.env
+
+# ChromaDB local storage
+chroma_data/
+
+# Node / React
+node_modules/
+dist/
+.vite/
+.cache/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
