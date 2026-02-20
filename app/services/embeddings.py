@@ -1,0 +1,101 @@
+import chromadb
+from chromadb.utils.embedding_functions import OllamaEmbeddingFunction
+
+from app.config import OLLAMA_BASE_URL, OLLAMA_EMBED_MODEL, CHROMA_PERSIST_DIR
+from app.logger import log
+
+
+# In production I would use:
+# - async calls (httpx.AsyncClient or ollama.AsyncClient) for embedding
+# - embed manually instead of using ChromaDB's built-in embedding function
+#   so you will have more control over retries, batching, and provider swapping
+
+def get_chroma_client():
+    """Create a persistent ChromaDB client."""
+    return chromadb.PersistentClient(path=CHROMA_PERSIST_DIR)
+
+
+def get_embedding_function():
+    """Get the Ollama embedding function for ChromaDB to use."""
+    return OllamaEmbeddingFunction(
+        model_name=OLLAMA_EMBED_MODEL,
+        url=f"{OLLAMA_BASE_URL}/api/embed",
+    )
+
+
+def get_or_create_collection(repo_name: str):
+    """Get or create a ChromaDB collection for a repo.
+
+    Each repo gets its own collection so data stays separate.
+    The embedding function is attached to the collection — ChromaDB
+    will automatically call Ollama to embed text when we add documents
+    or run queries.
+    """
+    client = get_chroma_client()
+    embedding_fn = get_embedding_function()
+
+    collection = client.get_or_create_collection(
+        name=repo_name,
+        embedding_function=embedding_fn,
+        metadata={"hnsw:space": "cosine"},
+    )
+    return collection
+
+
+def embed_and_store(repo_name: str, chunks: list[dict]):
+    """Embed all chunks and store them in ChromaDB.
+
+    Takes the output from chunker.chunk_files() and stores everything
+    in a collection named after the repo. If the collection already exists,
+    it gets deleted first so we start fresh (no stale data from old ingests).
+    """
+    if not chunks:
+        log.warning("No chunks to embed")
+        return
+
+    log.info(f"Embedding {len(chunks)} chunks for repo '{repo_name}'")
+
+    # wipe old data for this repo so re-ingesting is clean
+    # in production I would do incremental updates — compare git SHAs,
+    # find changed files, and only re-embed those instead of wiping everything
+    client = get_chroma_client()
+    try:
+        client.delete_collection(repo_name)
+        log.info(f"Deleted existing collection '{repo_name}'")
+    except ValueError:
+        log.info("No collection to dele")
+        pass
+
+    collection = get_or_create_collection(repo_name)
+
+    # ChromaDB needs: ids, documents, and metadatas
+    # we pass documents (the text) and ChromaDB handles embedding via
+    # the OllamaEmbeddingFunction we attached to the collection
+    ids = []
+    documents = []
+    metadatas = []
+
+    for i, chunk in enumerate(chunks):
+        chunk_id = f"{repo_name}_{chunk['file_path']}_{i}"
+        ids.append(chunk_id)
+        documents.append(chunk["content"])
+        metadatas.append({
+            "file_path": chunk["file_path"],
+            "extension": chunk["extension"],
+            "start_line": chunk["start_line"],
+            "end_line": chunk["end_line"],
+        })
+
+    # ChromaDB has a limit on how many we can add at once,
+    # so we batch in groups of 100
+    batch_size = 100
+    for start in range(0, len(ids), batch_size):
+        end = start + batch_size
+        collection.add(
+            ids=ids[start:end],
+            documents=documents[start:end],
+            metadatas=metadatas[start:end],
+        )
+        log.info(f"Stored batch {start // batch_size + 1} ({min(end, len(ids))}/{len(ids)} chunks)")
+
+    log.info(f"Done — stored {len(ids)} chunks in collection '{repo_name}'")
