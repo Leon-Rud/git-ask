@@ -1,4 +1,4 @@
-import requests
+import httpx
 
 from app.config import (
     OLLAMA_BASE_URL, OLLAMA_MODEL,
@@ -76,13 +76,13 @@ def ask_llm(prompt: str) -> str:
 def _ask_ollama(prompt: str) -> str:
     url = f"{OLLAMA_BASE_URL}/api/generate"
     try:
-        resp = requests.post(url, json={
+        resp = httpx.post(url, json={
             "model": OLLAMA_MODEL,
             "prompt": prompt,
             "stream": False,
         }, timeout=120)
         resp.raise_for_status()
-    except requests.RequestException as e:
+    except httpx.HTTPError as e:
         log.error(f"Ollama request failed: {e}")
         raise RuntimeError(f"Failed to get response from Ollama: {e}")
     return resp.json()["response"]
@@ -93,7 +93,7 @@ def _ask_openai(prompt: str) -> str:
         raise RuntimeError("OPENAI_API_KEY is required when LLM_PROVIDER is 'openai'")
 
     try:
-        resp = requests.post(
+        resp = httpx.post(
             "https://api.openai.com/v1/chat/completions",
             headers={"Authorization": f"Bearer {OPENAI_API_KEY}"},
             json={
@@ -103,7 +103,7 @@ def _ask_openai(prompt: str) -> str:
             timeout=60,
         )
         resp.raise_for_status()
-    except requests.RequestException as e:
+    except httpx.HTTPError as e:
         log.error(f"OpenAI request failed: {e}")
         raise RuntimeError(f"Failed to get response from OpenAI: {e}")
     return resp.json()["choices"][0]["message"]["content"]
