@@ -24,14 +24,12 @@ flowchart TD
 
     API --> Ingest
     API --> Query
-    API -->|"/api/status"| DB[(ChromaDB)]
 
-    EMB -->|nomic-embed-text| OL["Ollama :11434"]
-    EMB --> DB
+    EMB --> OL["Ollama :11434"]
+    EMB --> DB[(ChromaDB)]
 
-    RET -->|embed question| OL
-    RET -->|retrieve chunks| DB
-    RET -->|llama3.2| OL
+    RET --> OL
+    RET --> DB
 ```
 
 **Ingest flow**: Clone repo → split files into chunks → embed with Ollama → store vectors in ChromaDB.
