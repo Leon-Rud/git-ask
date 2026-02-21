@@ -48,12 +48,22 @@ flowchart TD
 ```bash
 git clone https://github.com/Leon-Rud/git-ask.git
 cd git-ask
+cp .env.example .env    # optional: edit .env to use OpenAI (see below)
 docker compose up --build
 ```
 
 This starts everything - backend, frontend, and Ollama. First run pulls the models (~2-4 GB), so it takes a few minutes. After that it's fast.
 
 Open http://localhost:3000.
+
+### Using OpenAI instead of Ollama (optional)
+
+OpenAI is ~20x faster and gives better answers. Before running `docker compose up`, open the `.env` file you just copied and uncomment the OpenAI lines:
+
+```bash
+LLM_PROVIDER=openai
+OPENAI_API_KEY=sk-...
+```
 
 ## Manual setup
 
@@ -101,18 +111,6 @@ Open http://localhost:3000.
 | `OPENAI_API_KEY` | — | Required if `LLM_PROVIDER=openai` |
 | `OPENAI_MODEL` | `gpt-4o-mini` | OpenAI chat model |
 | `CHROMA_PERSIST_DIR` | `./chroma_data` | Where ChromaDB stores data |
-
-### Switching LLM providers
-
-To use **OpenAI** instead of Ollama:
-
-```bash
-# In .env:
-LLM_PROVIDER=openai
-OPENAI_API_KEY=sk-...
-```
-
-Then restart the backend. OpenAI is ~20x faster than Ollama and gives better answers.
 
 ## API
 
