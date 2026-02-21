@@ -26,3 +26,12 @@ Thumbs.db
 # IDE
 .vscode/
 .idea/
+git_ask.egg-info/dependency_links.txt
+git_ask.egg-info/PKG-INFO
+git_ask.egg-info/SOURCES.txt
+git_ask.egg-info/top_level.txt
+skills-lock.json
+preview.html
+
+# Dev scripts
+scripts/
