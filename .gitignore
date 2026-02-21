@@ -1,6 +1,7 @@
-# Claude Code (not part of the project)
+# Claude Code / agent tooling (not part of the project)
 CLAUDE.md
 .claude/
+.agents/
 
 # Python
 venv/

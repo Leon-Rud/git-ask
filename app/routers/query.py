@@ -30,7 +30,7 @@ def query(request: QueryRequest):
     """Ask a question about an ingested repository."""
 
     repo_name=request.repo_name.strip()
-    question=request.question.strip(),
+    question=request.question.strip()
     n_results=request.n_results
 
     if not repo_name:
