@@ -1,5 +1,8 @@
 import re
 import shutil
+import traceback
+
+from typing import Optional
 
 from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
@@ -14,7 +17,7 @@ router = APIRouter()
 
 class IngestRequest(BaseModel):
     repo_url: str
-    token: str = None
+    token: Optional[str] = None
 
 
 class IngestResponse(BaseModel):
@@ -73,7 +76,7 @@ def ingest_repo(request: IngestRequest):
         log.error(f"Ingest failed: {e}")
         raise HTTPException(status_code=500, detail=str(e))
     except Exception as e:
-        log.error(f"Unexpected error during ingest: {e}")
+        log.error(f"Unexpected error during ingest: {e}\n{traceback.format_exc()}")
         raise HTTPException(status_code=500, detail="Something went wrong during ingestion")
     finally:
         if repo_path:

@@ -49,6 +49,9 @@ def query(request: QueryRequest):
     except RuntimeError as e:
         log.error(f"Query failed: {e}")
         raise HTTPException(status_code=500, detail=str(e))
+    except ValueError as e:
+        log.warning(f"Repository not found: {e}")
+        raise HTTPException(status_code=404, detail=str(e))
     except Exception as e:
         log.error(f"Unexpected error during query: {e}")
         raise HTTPException(status_code=500, detail="Something went wrong while processing your question")

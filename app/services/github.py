@@ -29,8 +29,11 @@ def clone_repo(repo_url: str, token: str = None) -> str:
 
     except subprocess.CalledProcessError as e:
         shutil.rmtree(tmp_dir, ignore_errors=True)
-        log.error(f"Clone failed: {e.stderr.strip()}")
-        raise RuntimeError(f"Failed to clone repo: {e.stderr.strip()}")
+        stderr = e.stderr.strip()
+        log.error(f"Clone failed: {stderr}")
+        if "not found" in stderr.lower() or e.returncode == 128:
+            raise RuntimeError(f"Repository not found. Check the URL and make sure the repo exists. For private repos, provide an access token.")
+        raise RuntimeError(f"Failed to clone repo: {stderr}")
 
     except subprocess.TimeoutExpired:
         shutil.rmtree(tmp_dir, ignore_errors=True)
