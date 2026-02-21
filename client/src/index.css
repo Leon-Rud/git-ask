@@ -2,16 +2,16 @@
 
 :root {
   --bg:           #060a06;
-  --surface:      #0c120c;
-  --border:       #1a2a1a;
-  --border-hi:    #2d4a2d;
+  --surface:      #131f13;
+  --border:       #243824;
+  --border-hi:    #3d6b3d;
   --green:        #86efac;
   --green-bright: #4ade80;
-  --green-dim:    #2d5a3a;
+  --green-dim:    #3d8a4d;
   --amber:        #fbbf24;
   --amber-dim:    #6b4500;
-  --text:         #b8d4b8;
-  --text-dim:     #3d5a3d;
+  --text:         #c8e4c8;
+  --text-dim:     #5a8a5a;
   --red:          #f87171;
   --blue:         #7dd3fc;
 
