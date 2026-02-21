@@ -2,17 +2,45 @@ import { useState } from 'react'
 import Chat from './components/Chat'
 import './App.css'
 
+function loadSessions() {
+  try {
+    return JSON.parse(localStorage.getItem('git-ask-sessions')) || []
+  } catch { return [] }
+}
+
+function saveSessions(sessions) {
+  localStorage.setItem('git-ask-sessions', JSON.stringify(sessions))
+}
+
 export default function App() {
   const [repoUrl, setRepoUrl] = useState('')
   const [token, setToken] = useState('')
   const [repoName, setRepoName] = useState(null)
   const [ingesting, setIngesting] = useState(false)
   const [ingestError, setIngestError] = useState(null)
+  const [ingestStep, setIngestStep] = useState(0)
+  const [sessions, setSessions] = useState(loadSessions)
+  const [resumeError, setResumeError] = useState(null)
+
+  const INGEST_STEPS = [
+    'Cloning repository',
+    'Scanning files',
+    'Chunking code',
+    'Embedding & storing',
+  ]
 
   async function handleIngest(e) {
     e.preventDefault()
     setIngesting(true)
     setIngestError(null)
+    setIngestStep(0)
+
+    // advance through steps on a timer to show progress
+    let step = 0
+    const stepTimer = setInterval(() => {
+      step += 1
+      if (step < INGEST_STEPS.length) setIngestStep(step)
+    }, 4000)
 
     try {
       const res = await fetch('http://localhost:8000/api/ingest', {
@@ -21,13 +49,50 @@ export default function App() {
         body: JSON.stringify({ repo_url: repoUrl, token: token || null }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.detail || 'Ingest failed')
-      setRepoName(data.repo_name)
+      if (!res.ok) {
+        const msg = typeof data.detail === 'string' ? data.detail : 'Ingest failed'
+        if (res.status === 500 && msg === 'Not Found') {
+          throw new Error('Repository not found. Check the URL and make sure the repo exists. For private repos, provide an access token.')
+        }
+        throw new Error(msg)
+      }
+      const name = data.repo_name
+      setRepoName(name)
+      const updated = [name, ...sessions.filter(s => s !== name)]
+      setSessions(updated)
+      saveSessions(updated)
     } catch (err) {
-      setIngestError(err.message)
+      if (err.name === 'TypeError') {
+        setIngestError('Could not connect to backend. Make sure the server is running on port 8000.')
+      } else {
+        setIngestError(err.message)
+      }
     } finally {
+      clearInterval(stepTimer)
       setIngesting(false)
     }
+  }
+
+  async function resumeSession(name) {
+    setResumeError(null)
+    try {
+      const res = await fetch(`http://localhost:8000/api/status/${name}`)
+      const data = await res.json()
+      if (data.ingested) {
+        setRepoName(name)
+      } else {
+        removeSession(name)
+        setResumeError('Session data no longer available. Re-analyze the repo.')
+      }
+    } catch {
+      setResumeError('Could not connect to backend.')
+    }
+  }
+
+  function removeSession(name) {
+    const updated = sessions.filter(s => s !== name)
+    setSessions(updated)
+    saveSessions(updated)
   }
 
   if (repoName) {
@@ -87,13 +152,35 @@ export default function App() {
                 <span className="loading-dot">▪</span>
                 <span className="loading-dot">▪</span>
                 <span className="loading-dot">▪</span>
-                <span>&nbsp;INDEXING REPOSITORY</span>
+                <span>&nbsp;{INGEST_STEPS[ingestStep].toUpperCase()}</span>
               </>
             ) : (
               '→ ANALYZE REPOSITORY'
             )}
           </button>
+          {ingesting && ingestStep >= 3 && (
+            <p className="ingest-hint">This may take a minute depending on repo size.</p>
+          )}
         </form>
+
+        {sessions.length > 0 && (
+          <div className="sessions">
+            <div className="sessions-header">RECENT SESSIONS</div>
+            {resumeError && (
+              <div className="ingest-error" style={{ marginBottom: '0.5rem' }}>
+                <span className="error-prefix">ERR</span> {resumeError}
+              </div>
+            )}
+            {sessions.map(name => (
+              <div key={name} className="session-item">
+                <button className="session-name" onClick={() => resumeSession(name)}>
+                  <span className="tree-char">├</span> {name}
+                </button>
+                <button className="session-remove" onClick={() => removeSession(name)}>×</button>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   )

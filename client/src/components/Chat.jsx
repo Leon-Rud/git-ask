@@ -1,5 +1,11 @@
 import { useState, useRef, useEffect } from 'react'
 
+const SUGGESTIONS = [
+  'How do I use this library?',
+  'What are the main features?',
+  'Explain the core logic',
+]
+
 export default function Chat({ repoName, onReset }) {
   const [messages, setMessages] = useState([
     { role: 'assistant', text: `Repository indexed. Ask me anything about ${repoName}.` },
@@ -12,12 +18,7 @@ export default function Chat({ repoName, onReset }) {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
-  async function sendMessage(e) {
-    e.preventDefault()
-    if (!input.trim() || loading) return
-
-    const question = input.trim()
-    setInput('')
+  async function askQuestion(question) {
     setMessages(prev => [...prev, { role: 'user', text: question }])
     setLoading(true)
 
@@ -35,14 +36,27 @@ export default function Chat({ repoName, onReset }) {
         { role: 'assistant', text: data.answer, sources: data.sources },
       ])
     } catch (err) {
+      const errorMsg = err.name === 'TypeError'
+        ? 'Could not connect to backend. Make sure the server is running on port 8000.'
+        : err.message
       setMessages(prev => [
         ...prev,
-        { role: 'assistant', text: err.message, isError: true },
+        { role: 'assistant', text: errorMsg, isError: true },
       ])
     } finally {
       setLoading(false)
     }
   }
+
+  function sendMessage(e) {
+    e.preventDefault()
+    if (!input.trim() || loading) return
+    const question = input.trim()
+    setInput('')
+    askQuestion(question)
+  }
+
+  const showSuggestions = messages.length === 1 && !loading
 
   return (
     <div className="terminal">
@@ -84,11 +98,26 @@ export default function Chat({ repoName, onReset }) {
           </div>
         ))}
 
+        {showSuggestions && (
+          <div className="suggestions">
+            {SUGGESTIONS.map(text => (
+              <button key={text} className="suggestion-chip" onClick={() => askQuestion(text)}>
+                {text}
+              </button>
+            ))}
+          </div>
+        )}
+
         {loading && (
           <div className="msg msg-assistant">
             <div className="msg-prefix"><span className="ai-prompt">◈</span></div>
             <div className="msg-body">
-              <span className="thinking">thinking<span className="cursor">█</span></span>
+              <span className="thinking">
+                <span className="loading-dot">▪</span>
+                <span className="loading-dot">▪</span>
+                <span className="loading-dot">▪</span>
+                &nbsp;thinking
+              </span>
             </div>
           </div>
         )}
