@@ -1,0 +1,9 @@
+[project]
+name = "git-ask"
+version = "0.1.0"
+
+[tool.setuptools]
+packages = ["app", "app.services", "app.routers"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
