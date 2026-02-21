@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import ingest
+from app.routers import ingest, query, status
 
 app = FastAPI(title="git-ask")
 
@@ -15,6 +15,8 @@ app.add_middleware(
 )
 
 app.include_router(ingest.router, prefix="/api")
+app.include_router(query.router, prefix="/api")
+app.include_router(status.router, prefix="/api")
 
 
 @app.get("/health")
