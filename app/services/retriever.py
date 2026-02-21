@@ -1,6 +1,9 @@
 import requests
 
-from app.config import OLLAMA_BASE_URL, OLLAMA_MODEL
+from app.config import (
+    OLLAMA_BASE_URL, OLLAMA_MODEL,
+    LLM_PROVIDER, OPENAI_API_KEY, OPENAI_MODEL,
+)
 from app.services.embeddings import get_or_create_collection
 from app.logger import log
 
@@ -13,6 +16,9 @@ def search_chunks(repo_name: str, query: str, n_results: int = 5) -> list[dict]:
     Ollama embedding function we used during ingestion.
     """
     collection = get_or_create_collection(repo_name)
+
+    if collection.count() == 0:
+        raise ValueError(f"Repository '{repo_name}' has not been ingested yet. Please ingest it first.")
 
     results = collection.query(
         query_texts=[query],
@@ -31,7 +37,7 @@ def search_chunks(repo_name: str, query: str, n_results: int = 5) -> list[dict]:
     return chunks
 
 
-def build_prompt(query: str, chunks: list[dict]) -> str:
+def build_prompt(query: str, chunks: list[dict], repo_name: str = "") -> str:
     """Build the prompt that goes to the LLM with the retrieved context."""
     context_parts = []
     for chunk in chunks:
@@ -41,10 +47,12 @@ def build_prompt(query: str, chunks: list[dict]) -> str:
 
     context = "\n\n".join(context_parts)
 
-    prompt = f"""You are a helpful assistant that answers questions about a code repository.
-                Use the code snippets below to answer the user's question. 
-                If the answer isn't in the provided code, say so.
-                Reference specific files and line numbers when possible.
+    repo_line = f"You are answering questions about the '{repo_name}' repository.\n" if repo_name else ""
+
+    prompt = f"""{repo_line}Use the code snippets below to answer the user's question.
+If the answer isn't in the provided code, say so honestly.
+Reference specific files and line numbers when relevant.
+Keep your answer concise and focused.
 
 CODE CONTEXT:
 {context}
@@ -55,9 +63,18 @@ QUESTION: {query}"""
 
 
 def ask_llm(prompt: str) -> str:
-    """Send a prompt to Ollama and get the response."""
-    url = f"{OLLAMA_BASE_URL}/api/generate"
+    """Send a prompt to the configured LLM provider and get the response.
 
+    Supports "ollama" (local, default) and "openai" (requires API key).
+    Set LLM_PROVIDER in your .env file to switch.
+    """
+    if LLM_PROVIDER == "openai":
+        return _ask_openai(prompt)
+    return _ask_ollama(prompt)
+
+
+def _ask_ollama(prompt: str) -> str:
+    url = f"{OLLAMA_BASE_URL}/api/generate"
     try:
         resp = requests.post(url, json={
             "model": OLLAMA_MODEL,
@@ -68,8 +85,28 @@ def ask_llm(prompt: str) -> str:
     except requests.RequestException as e:
         log.error(f"Ollama request failed: {e}")
         raise RuntimeError(f"Failed to get response from Ollama: {e}")
-
     return resp.json()["response"]
+
+
+def _ask_openai(prompt: str) -> str:
+    if not OPENAI_API_KEY:
+        raise RuntimeError("OPENAI_API_KEY is required when LLM_PROVIDER is 'openai'")
+
+    try:
+        resp = requests.post(
+            "https://api.openai.com/v1/chat/completions",
+            headers={"Authorization": f"Bearer {OPENAI_API_KEY}"},
+            json={
+                "model": OPENAI_MODEL,
+                "messages": [{"role": "user", "content": prompt}],
+            },
+            timeout=60,
+        )
+        resp.raise_for_status()
+    except requests.RequestException as e:
+        log.error(f"OpenAI request failed: {e}")
+        raise RuntimeError(f"Failed to get response from OpenAI: {e}")
+    return resp.json()["choices"][0]["message"]["content"]
 
 
 def query_repo(repo_name: str, question: str, n_results: int = 5) -> dict:
@@ -84,7 +121,7 @@ def query_repo(repo_name: str, question: str, n_results: int = 5) -> dict:
             "sources": [],
         }
 
-    prompt = build_prompt(question, chunks)
+    prompt = build_prompt(question, chunks, repo_name=repo_name)
     answer = ask_llm(prompt)
 
     sources = []
