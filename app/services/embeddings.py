@@ -63,7 +63,7 @@ def embed_and_store(repo_name: str, chunks: list[dict]):
         client.delete_collection(repo_name)
         log.info(f"Deleted existing collection '{repo_name}'")
     except ValueError:
-        log.info("No collection to dele")
+        log.info("No collection to delete")
         pass
 
     collection = get_or_create_collection(repo_name)
