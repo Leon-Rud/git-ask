@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+*.pyc
+.env
+chroma_data/
+node_modules/
+dist/
+.git/
+.claude/
+.agents/
+CLAUDE.md
