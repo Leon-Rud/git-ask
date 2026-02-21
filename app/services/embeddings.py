@@ -1,14 +1,38 @@
+import httpx
 import chromadb
-from chromadb.utils.embedding_functions import OllamaEmbeddingFunction
+from chromadb.api.types import EmbeddingFunction, Documents, Embeddings
 
 from app.config import OLLAMA_BASE_URL, OLLAMA_EMBED_MODEL, CHROMA_PERSIST_DIR
 from app.logger import log
 
 
-# In production I would use:
-# - async calls (httpx.AsyncClient or ollama.AsyncClient) for embedding
-# - embed manually instead of using ChromaDB's built-in embedding function
-#   so you will have more control over retries, batching, and provider swapping
+class OllamaEmbedder(EmbeddingFunction):
+    """Call Ollama's /api/embed endpoint directly with httpx.
+
+    ChromaDB's built-in OllamaEmbeddingFunction has compatibility issues
+    between chromadb and ollama package versions, so we roll our own.
+    """
+
+    def __call__(self, input: Documents) -> Embeddings:
+        # Ollama returns 400 if any input string is empty
+        cleaned = [text if text.strip() else " " for text in input]
+        # truncate any text that's too long for the model's context window
+        cleaned = [text[:2000] for text in cleaned]
+
+        # embed one at a time to avoid combined input exceeding context length
+        all_embeddings = []
+        for text in cleaned:
+            resp = httpx.post(
+                f"{OLLAMA_BASE_URL}/api/embed",
+                json={"model": OLLAMA_EMBED_MODEL, "input": [text]},
+                timeout=120,
+            )
+            if resp.status_code != 200:
+                log.error(f"Ollama embed failed ({resp.status_code}): {resp.text[:200]}")
+            resp.raise_for_status()
+            all_embeddings.extend(resp.json()["embeddings"])
+        return all_embeddings
+
 
 def get_chroma_client():
     """Create a persistent ChromaDB client."""
@@ -16,11 +40,7 @@ def get_chroma_client():
 
 
 def get_embedding_function():
-    """Get the Ollama embedding function for ChromaDB to use."""
-    return OllamaEmbeddingFunction(
-        model_name=OLLAMA_EMBED_MODEL,
-        url=f"{OLLAMA_BASE_URL}/api/embed",
-    )
+    return OllamaEmbedder()
 
 
 def get_or_create_collection(repo_name: str):
@@ -49,6 +69,7 @@ def embed_and_store(repo_name: str, chunks: list[dict]):
     in a collection named after the repo. If the collection already exists,
     it gets deleted first so we start fresh (no stale data from old ingests).
     """
+    chunks = [c for c in chunks if c is not None]
     if not chunks:
         log.warning("No chunks to embed")
         return
@@ -62,9 +83,8 @@ def embed_and_store(repo_name: str, chunks: list[dict]):
     try:
         client.delete_collection(repo_name)
         log.info(f"Deleted existing collection '{repo_name}'")
-    except ValueError:
+    except Exception:
         log.info("No collection to delete")
-        pass
 
     collection = get_or_create_collection(repo_name)
 
