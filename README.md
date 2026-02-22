@@ -2,6 +2,8 @@
 
 Ask questions about any GitHub repository. Paste a repo URL, wait for it to be ingested, then chat.
 
+![demo](demo.gif)
+
 ## How it works
 
 The app uses **RAG (Retrieval-Augmented Generation)** to answer questions about code. Instead of feeding an entire repo to an LLM, it converts code into **vector embeddings** - numerical representations that capture semantic meaning - and stores them in a **vector database** (ChromaDB). When you ask a question, it's embedded the same way and matched against stored vectors using similarity search, so only the most relevant code snippets are sent to the LLM as context.
