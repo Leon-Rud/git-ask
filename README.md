@@ -1,8 +1,10 @@
 # git-ask
 
-Ask natural language questions about any GitHub repository. Paste a repo URL, wait for it to be ingested, then chat.
+Ask questions about any GitHub repository. Paste a repo URL, wait for it to be ingested, then chat.
 
 ## How it works
+
+The app uses **RAG (Retrieval-Augmented Generation)** to answer questions about code. Instead of feeding an entire repo to an LLM, it converts code into **vector embeddings** - numerical representations that capture semantic meaning - and stores them in a **vector database** (ChromaDB). When you ask a question, it's embedded the same way and matched against stored vectors using similarity search, so only the most relevant code snippets are sent to the LLM as context.
 
 1. **Ingest** - the backend clones the repo -> splits files into chunks -> embeds them with Ollama -> stores vectors in ChromaDB.
 2. **Query** - typing in chat and sending a question -> question gets embedded -> the closest chunks are retrieved -> an LLM generates an answer with source references.
@@ -58,7 +60,7 @@ Open http://localhost:3000.
 
 ### Using OpenAI instead of Ollama (optional)
 
-OpenAI is ~20x faster and gives better answers. Before running `docker compose up`, open the `.env` file you just copied and uncomment the OpenAI lines:
+OpenAI is ~20x faster and gives better answers. Before running `docker compose up`, open the `.env` file you just copied and uncomment the OpenAI lines. You'll need an API key from [platform.openai.com/api-keys](https://platform.openai.com/api-keys):
 
 ```bash
 LLM_PROVIDER=openai
