@@ -21,8 +21,8 @@ services:
     entrypoint: ["/bin/sh", "-c"]
     command:
       - |
-        echo "Pulling llama3.2:1b..."
-        curl -s http://ollama:11434/api/pull -d '{"name": "llama3.2:1b"}'
+        echo "Pulling ${OLLAMA_MODEL:-llama3.2:1b}..."
+        curl -s http://ollama:11434/api/pull -d '{"name": "${OLLAMA_MODEL:-llama3.2:1b}"}'
         echo ""
         echo "Pulling nomic-embed-text..."
         curl -s http://ollama:11434/api/pull -d '{"name": "nomic-embed-text"}'

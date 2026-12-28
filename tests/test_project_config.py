@@ -16,6 +16,12 @@ def test_docker_ports_are_published_on_this_machine_only():
     assert all(p.startswith("127.0.0.1:") for p in ports)
 
 
+def test_docker_pulls_the_chat_model_the_backend_uses():
+    compose = (ROOT / "docker-compose.yml").read_text()
+    used = re.search(r"OLLAMA_MODEL=(\S+)", compose)[1]
+    assert f'"name": "{used}"' in compose
+
+
 def test_vite_host_check_is_on():
     assert "allowedHosts" not in (ROOT / "client/vite.config.js").read_text()
 
