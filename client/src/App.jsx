@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Chat from './components/Chat'
+import { API_URL } from './api'
 import './App.css'
 
 function loadSessions() {
@@ -43,7 +44,7 @@ export default function App() {
     }, 4000)
 
     try {
-      const res = await fetch('http://localhost:8000/api/ingest', {
+      const res = await fetch(`${API_URL}/api/ingest`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ repo_url: repoUrl, token: token || null }),
@@ -58,6 +59,7 @@ export default function App() {
       }
       const name = data.repo_name
       setRepoName(name)
+      setToken('')
       const updated = [name, ...sessions.filter(s => s !== name)]
       setSessions(updated)
       saveSessions(updated)
@@ -76,7 +78,11 @@ export default function App() {
   async function resumeSession(name) {
     setResumeError(null)
     try {
-      const res = await fetch(`http://localhost:8000/api/status/${name}`)
+      const res = await fetch(`${API_URL}/api/status/${encodeURIComponent(name)}`)
+      if (!res.ok) {
+        setResumeError('Could not check this session. Try again.')
+        return
+      }
       const data = await res.json()
       if (data.ingested) {
         setRepoName(name)
@@ -109,12 +115,13 @@ export default function App() {
 
         <form onSubmit={handleIngest} className="ingest-form">
           <div className="field">
-            <label className="field-label">
+            <label className="field-label" htmlFor="repo-url">
               <span className="field-prefix">REPOSITORY URL</span> 
             </label>
             <div className="input-wrap">
               <span className="input-prefix">❯</span>
               <input
+                id="repo-url"
                 type="url"
                 placeholder="https://github.com/owner/repo"
                 value={repoUrl}
@@ -125,14 +132,16 @@ export default function App() {
           </div>
 
           <div className="field">
-            <label className="field-label">
+            <label className="field-label" htmlFor="access-token">
               <span className="field-prefix">ACCESS TOKEN</span> 
               <span className="field-note">[ OPTIONAL · PRIVATE REPOS ]</span>
             </label>
             <div className="input-wrap">
               <span className="input-prefix">❯</span>
               <input
+                id="access-token"
                 type="password"
+                autoComplete="off"
                 placeholder="ghp_XXX"
                 value={token}
                 onChange={e => setToken(e.target.value)}
@@ -176,7 +185,7 @@ export default function App() {
                 <button className="session-name" onClick={() => resumeSession(name)}>
                   <span className="tree-char">├</span> {name}
                 </button>
-                <button className="session-remove" onClick={() => removeSession(name)}>×</button>
+                <button className="session-remove" aria-label={`Remove ${name}`} onClick={() => removeSession(name)}>×</button>
               </div>
             ))}
           </div>

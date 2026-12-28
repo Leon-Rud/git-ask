@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { API_URL } from '../api'
 
 const SUGGESTIONS = [
   'How do I use this library?',
@@ -23,13 +24,13 @@ export default function Chat({ repoName, onReset }) {
     setLoading(true)
 
     try {
-      const res = await fetch('http://localhost:8000/api/query', {
+      const res = await fetch(`${API_URL}/api/query`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ repo_name: repoName, question }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.detail || 'Query failed')
+      if (!res.ok) throw new Error(typeof data.detail === 'string' ? data.detail : 'Query failed')
 
       setMessages(prev => [
         ...prev,
@@ -64,7 +65,7 @@ export default function Chat({ repoName, onReset }) {
         <div className="terminal-dots">
           <span /><span /><span />
         </div>
-        <div className="terminal-title">
+        <div className="terminal-title" title={repoName}>
           <span className="session-label">session://</span>{repoName}
         </div>
         <button onClick={onReset} className="back-btn">[ × close ]</button>
@@ -129,13 +130,15 @@ export default function Chat({ repoName, onReset }) {
         <span className="prompt-indicator">❯</span>
         <input
           type="text"
+          aria-label="Question"
+          maxLength={4000}
           placeholder="ask a question about the codebase…"
           value={input}
           onChange={e => setInput(e.target.value)}
           disabled={loading}
           autoFocus
         />
-        <button type="submit" disabled={loading || !input.trim()} className="send-btn">↵</button>
+        <button type="submit" disabled={loading || !input.trim()} className="send-btn" aria-label="Send question">↵</button>
       </form>
     </div>
   )
