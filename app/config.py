@@ -12,3 +12,13 @@ CHROMA_PERSIST_DIR = os.getenv("CHROMA_PERSIST_DIR", "./chroma_data")
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "ollama")
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini")
+
+# Browser origins allowed to call the API, comma-separated
+DEFAULT_ORIGINS = "http://localhost:3000,http://127.0.0.1:3000"
+
+
+def parse_origins(value: str | None) -> list[str]:
+    return [o.strip().rstrip("/") for o in (value or DEFAULT_ORIGINS).split(",") if o.strip()]
+
+
+ALLOWED_ORIGINS = parse_origins(os.getenv("ALLOWED_ORIGINS"))
