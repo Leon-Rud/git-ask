@@ -1,10 +1,11 @@
 import httpx
 
+from app.errors import RepoNotIngestedError, UserFacingError
 from app.config import (
     OLLAMA_BASE_URL, OLLAMA_MODEL,
     LLM_PROVIDER, OPENAI_API_KEY, OPENAI_MODEL,
 )
-from app.services.embeddings import get_or_create_collection
+from app.services.embeddings import find_collection
 from app.logger import log
 
 
@@ -15,10 +16,10 @@ def search_chunks(repo_name: str, query: str, n_results: int = 5) -> list[dict]:
     ChromaDB handles embedding the query automatically using the same
     Ollama embedding function we used during ingestion.
     """
-    collection = get_or_create_collection(repo_name)
+    collection = find_collection(repo_name)
 
-    if collection.count() == 0:
-        raise ValueError(f"Repository '{repo_name}' has not been ingested yet. Please ingest it first.")
+    if collection is None or collection.count() == 0:
+        raise RepoNotIngestedError(f"Repository '{repo_name}' has not been ingested yet. Please ingest it first.")
 
     results = collection.query(
         query_texts=[query],
@@ -84,13 +85,13 @@ def _ask_ollama(prompt: str) -> str:
         resp.raise_for_status()
     except httpx.HTTPError as e:
         log.error(f"Ollama request failed: {e}")
-        raise RuntimeError(f"Failed to get response from Ollama: {e}")
+        raise UserFacingError("Failed to get response from Ollama. Make sure it is running and the model is pulled.") from e
     return resp.json()["response"]
 
 
 def _ask_openai(prompt: str) -> str:
     if not OPENAI_API_KEY:
-        raise RuntimeError("OPENAI_API_KEY is required when LLM_PROVIDER is 'openai'")
+        raise UserFacingError("OPENAI_API_KEY is required when LLM_PROVIDER is 'openai'")
 
     try:
         resp = httpx.post(
@@ -105,13 +106,13 @@ def _ask_openai(prompt: str) -> str:
         resp.raise_for_status()
     except httpx.HTTPError as e:
         log.error(f"OpenAI request failed: {e}")
-        raise RuntimeError(f"Failed to get response from OpenAI: {e}")
+        raise UserFacingError("Failed to get response from OpenAI. Check the server log for details.") from e
     return resp.json()["choices"][0]["message"]["content"]
 
 
 def query_repo(repo_name: str, question: str, n_results: int = 5) -> dict:
     """Full RAG pipeline: retrieve relevant chunks and generate an answer."""
-    log.info(f"Query for '{repo_name}': {question}")
+    log.info(f"Query for '{repo_name}' ({len(question)} characters)")
 
     chunks = search_chunks(repo_name, question, n_results=n_results)
 

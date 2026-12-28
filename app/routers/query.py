@@ -1,16 +1,20 @@
 from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
+from app.errors import UserFacingError
 from app.logger import log
+from app.services.repo_url import is_valid_collection_name
 from app.services.retriever import query_repo
 
 router = APIRouter()
+
+MAX_QUESTION_LENGTH = 4_000
 
 
 class QueryRequest(BaseModel):
     repo_name: str
     question: str
-    n_results: int = 5
+    n_results: int = Field(default=5, ge=1, le=20)
 
 
 class Source(BaseModel):
@@ -37,6 +41,10 @@ def query(request: QueryRequest):
         raise HTTPException(status_code=400, detail="repo_name is required")
     if not question:
         raise HTTPException(status_code=400, detail="question is required")
+    if len(question) > MAX_QUESTION_LENGTH:
+        raise HTTPException(status_code=400, detail=f"question is too long (max {MAX_QUESTION_LENGTH} characters)")
+    if not is_valid_collection_name(repo_name):
+        raise HTTPException(status_code=400, detail="repo_name is not valid")
 
     try:
         result = query_repo(
@@ -46,12 +54,9 @@ def query(request: QueryRequest):
         )
         return QueryResponse(**result)
 
-    except RuntimeError as e:
+    except UserFacingError as e:
         log.error(f"Query failed: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
-    except ValueError as e:
-        log.warning(f"Repository not found: {e}")
-        raise HTTPException(status_code=404, detail=str(e))
+        raise HTTPException(status_code=e.status_code, detail=str(e))
     except Exception as e:
         log.error(f"Unexpected error during query: {e}")
         raise HTTPException(status_code=500, detail="Something went wrong while processing your question")
