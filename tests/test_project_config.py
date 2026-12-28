@@ -45,3 +45,13 @@ def test_allowed_origins_setting():
     assert parse_origins("https://a.example/, http://b.example") == ["https://a.example", "http://b.example"]
     default = ["http://localhost:3000", "http://127.0.0.1:3000"]
     assert parse_origins(None) == parse_origins("") == default
+
+
+def test_unused_packages_are_gone():
+    assert not re.search(r"^ollama\b", (ROOT / "requirements.txt").read_text(), re.M)
+    package = json.loads((ROOT / "client/package.json").read_text())
+    lock = json.loads((ROOT / "client/package-lock.json").read_text())
+    assert "playwright-core" not in package["dependencies"]
+    assert not [name for name in lock["packages"] if "playwright" in name]
+    for group in ("dependencies", "devDependencies"):
+        assert lock["packages"][""][group] == package[group]
