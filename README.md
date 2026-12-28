@@ -62,7 +62,7 @@ Open http://localhost:3000.
 
 ### Using OpenAI instead of Ollama (optional)
 
-OpenAI is ~20x faster and gives better answers. Before running `docker compose up`, open the `.env` file you just copied and uncomment the OpenAI lines. You'll need an API key from [platform.openai.com/api-keys](https://platform.openai.com/api-keys):
+OpenAI is ~20x faster and gives better answers. Before running `docker compose up`, open the `.env` file you just copied and uncomment the OpenAI lines. This only changes who writes the answers: embeddings always run on Ollama, so Ollama is still needed. The question and the matching code snippets are sent to OpenAI. You'll need an API key from [platform.openai.com/api-keys](https://platform.openai.com/api-keys):
 
 ```bash
 LLM_PROVIDER=openai
@@ -74,7 +74,8 @@ OPENAI_API_KEY=sk-...
 ### Prerequisites
 
 - Python 3.10+
-- Node.js 18+
+- Node.js 20.19+ or 22.12+ (needed by Vite 7)
+- Git 2.31+
 - [Ollama](https://ollama.com) running locally
 
 Pull the required models:
@@ -111,10 +112,12 @@ Open http://localhost:3000.
 | `LLM_PROVIDER` | `ollama` | `ollama` or `openai` |
 | `OLLAMA_BASE_URL` | `http://localhost:11434` | Ollama server URL |
 | `OLLAMA_MODEL` | `llama3.2` | Chat model (Docker uses `llama3.2:1b` for speed) |
-| `OLLAMA_EMBED_MODEL` | `nomic-embed-text` | Embedding model |
-| `OPENAI_API_KEY` | — | Required if `LLM_PROVIDER=openai` |
+| `OLLAMA_EMBED_MODEL` | `nomic-embed-text` | Embedding model (Docker always uses the default) |
+| `OPENAI_API_KEY` | none | Required if `LLM_PROVIDER=openai` |
 | `OPENAI_MODEL` | `gpt-4o-mini` | OpenAI chat model |
-| `CHROMA_PERSIST_DIR` | `./chroma_data` | Where ChromaDB stores data |
+| `CHROMA_PERSIST_DIR` | `./chroma_data` | Where ChromaDB stores data (Docker uses a volume) |
+| `ALLOWED_ORIGINS` | `http://localhost:3000,http://127.0.0.1:3000` | Browser origins allowed to call the API, comma-separated |
+| `VITE_API_URL` | `http://localhost:8000` | Backend URL used by the frontend. For the manual setup, put it in `client/.env` |
 
 ## API
 
@@ -122,8 +125,20 @@ Open http://localhost:3000.
 |----------|--------|---------------|-------------|
 | `/api/ingest` | POST | `{ repo_url, token? }` | Ingest a repo |
 | `/api/query` | POST | `{ repo_name, question, n_results? }` | Ask a question |
-| `/api/status/{repo_name}` | GET | — | Check ingestion status |
-| `/health` | GET | — | Health check |
+| `/api/status/{repo_name}` | GET | none | Check ingestion status |
+| `/health` | GET | none | Health check |
+
+`n_results` is 1 to 20 (default 5) and a question can be up to 4,000 characters. `repo_name` is the name that `/api/ingest` returns: `owner--repo`, plus a short hash if the name is very long or has characters ChromaDB doesn't accept at the end.
+
+## Tests
+
+With the backend's virtual environment active, from the project root:
+
+```bash
+python -m pytest
+```
+
+The tests don't need Ollama, OpenAI or a network connection.
 
 ## Design decisions
 
@@ -133,7 +148,12 @@ Open http://localhost:3000.
 
 ## Notes
 
-- Public repos work without a token. For private repos, provide a GitHub Personal Access Token - it's only used for cloning and never stored.
-- Re-ingesting a repo replaces the old data.
+- Public repos work without a token. For private repos, provide a GitHub Personal Access Token - it's only used for cloning and never stored. It's handed to git through the environment, so it isn't in the clone URL or the logs.
+- Re-ingesting a repo replaces the old data. If embedding fails partway, nothing is kept and you need to ingest it again.
+- Limits: 5,000 files or 25 MB of code and docs per repo. Files over 100 KB and symlinks are skipped.
 - Ingestion time depends on repo size and your machine. Large repos can take several minutes.
 - Previously analyzed repos are saved in localStorage so you can resume a session without re-ingesting.
+
+## Security notes
+
+git-ask is made to run on your own machine. There is no login: anyone who can reach the ports can read every repo you ingested, including private ones, and use your OpenAI key. Docker publishes the ports on `127.0.0.1` only, so don't open them to a network or put the app on a public server without adding a login first.
